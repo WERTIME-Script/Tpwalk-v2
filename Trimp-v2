@@ -1,0 +1,129 @@
+--================ AUTO TRIMP TIKTOK FULL =================--
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local LP = Players.LocalPlayer
+
+--================ CONFIG =================--
+_G.Enabled   = false
+_G.MinAngle  = 0        -- gĂµ tay (0 = máº·t pháº³ng)
+_G.Scale     = 15       -- scale theo quĂ£ng Ä‘Æ°á»ng (TPWalk)
+_G.BaseFwd   = 45
+_G.BaseUp    = 25
+
+--================ UI (RESIZED & BORDER) =================--
+local gui = Instance.new("ScreenGui", game.CoreGui)
+gui.Name = "AutoTrimpUI"
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 150, 0, 110) -- Đã thu nhỏ chiều cao và rộng
+frame.Position = UDim2.new(0.65, 0, 0.4, 0)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.Active = true
+frame.Draggable = true
+
+-- Thêm viền đỏ
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = Color3.fromRGB(255, 0, 0)
+stroke.Thickness = 2
+stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+
+local function makeBtn(text, y)
+	local b = Instance.new("TextButton", frame)
+	b.Size = UDim2.new(1, -10, 0, 26)
+	b.Position = UDim2.new(0, 5, 0, y)
+	b.Text = text
+	b.TextSize = 11 -- Chỉnh size chữ nhỏ lại cho khớp frame
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+	return b
+end
+
+local function makeBox(text, y)
+	local t = Instance.new("TextBox", frame)
+	t.Size = UDim2.new(1, -10, 0, 24)
+	t.Position = UDim2.new(0, 5, 0, y)
+	t.Text = text
+	t.TextSize = 11
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+	t.ClearTextOnFocus = false
+	return t
+end
+
+local toggle = makeBtn("AUTO TRIMP : OFF", 5)
+local angleBox = makeBox("Min Angle (°) : 0", 38)
+local scaleBox = makeBox("TP Scale : 15", 68)
+
+-- Bỏ nút info và các đoạn dư thừa bên dưới UI như bạn yêu cầu
+
+toggle.MouseButton1Click:Connect(function()
+	_G.Enabled = not _G.Enabled
+	toggle.Text = _G.Enabled and "AUTO TRIMP : ON" or "AUTO TRIMP : OFF"
+end)
+
+angleBox.FocusLost:Connect(function()
+	local v = tonumber(angleBox.Text:match("%d+"))
+	if v then
+		_G.MinAngle = v
+		angleBox.Text = "Min Angle (°) : "..v
+	end
+end)
+
+scaleBox.FocusLost:Connect(function()
+	local v = tonumber(scaleBox.Text:match("%d+"))
+	if v then
+		_G.Scale = v
+		scaleBox.Text = "TP Scale : "..v
+	end
+end)
+
+--================ CORE (GIỮ NGUYÊN) =================--
+local lastPos
+local debounce = false
+
+RunService.RenderStepped:Connect(function()
+	if not _G.Enabled then return end
+
+	local char = LP.Character
+	if not char then return end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	if not hum or not hrp then return end
+
+	if not lastPos then
+		lastPos = hrp.Position
+		return
+	end
+
+	local dist = (hrp.Position - lastPos).Magnitude
+	lastPos = hrp.Position
+
+	if hum.FloorMaterial == Enum.Material.Air then
+		debounce = false
+		return
+	end
+
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = {char}
+	params.FilterType = Enum.RaycastFilterType.Blacklist
+	local ray = Workspace:Raycast(hrp.Position, Vector3.new(0,-6,0), params)
+	if not ray then return end
+
+	local normal = ray.Normal
+	local angle = math.deg(math.acos(math.clamp(normal:Dot(Vector3.new(0,1,0)),-1,1)))
+	if angle < _G.MinAngle or debounce then return end
+	debounce = true
+
+	local cam = Workspace.CurrentCamera
+	local dir = Vector3.new(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z).Unit
+
+	local up = _G.BaseUp + dist * _G.Scale
+	local fwd = _G.BaseFwd + dist * (_G.Scale * 0.8)
+
+	up = math.clamp(up, 20, 350)
+	fwd = math.clamp(fwd, 30, 400)
+
+	hum:ChangeState(Enum.HumanoidStateType.Jumping)
+	hrp.Velocity = dir * fwd + Vector3.new(0, up, 0)
+end)
